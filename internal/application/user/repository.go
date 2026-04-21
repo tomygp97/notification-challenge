@@ -12,4 +12,7 @@ type UserRepository interface {
 	CreateUser(ctx context.Context, user *domainUser.User) error
 	UpdateUser(ctx context.Context, user *domainUser.User) error
 	DeleteUser(ctx context.Context, id string) (deleted bool, err error)
+
+	GetUserByEmail(ctx context.Context, email string) (*domainUser.User, error)
+	IncrementTokenVersion(ctx context.Context, userID string) error
 }

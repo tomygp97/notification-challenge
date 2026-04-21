@@ -36,3 +36,13 @@ func toUserResponse(u domainUser.User) UserResponse {
 		DeletedAt: u.DeletedAt,
 	}
 }
+
+type LoginRequest struct {
+	Email    string `json:"email" validate:"require"`
+	Password string `json:"password" validate:"require"`
+}
+
+type LoginResponse struct {
+	User  UserResponse `json:"user"`
+	Token string       `json:"token"`
+}

@@ -6,12 +6,18 @@ import (
 	domainUser "github.com/tomygp97/notification-challenge/internal/domain/user"
 )
 
-type Service struct {
-	userRepo UserRepository
+type PasswordHasher interface {
+	HashPassword(password string) (string, error)
+	CheckPassword(password, hash string) bool
 }
 
-func NewService(userRepo UserRepository) *Service {
-	return &Service{userRepo: userRepo}
+type Service struct {
+	userRepo       UserRepository
+	passwordHasher PasswordHasher
+}
+
+func NewService(userRepo UserRepository, passwordHasher PasswordHasher) *Service {
+	return &Service{userRepo: userRepo, passwordHasher: passwordHasher}
 }
 
 func (s *Service) GetUsers(ctx context.Context) ([]domainUser.User, error) {
@@ -30,7 +36,11 @@ func (s *Service) CreateUser(ctx context.Context, name, email, password string) 
 	if err != nil {
 		return nil, err
 	}
-	//TODO: Hash password
+
+	u.Password, err = s.passwordHasher.HashPassword(u.Password)
+	if err != nil {
+		return nil, err
+	}
 	return u, s.userRepo.CreateUser(ctx, u)
 }
 
@@ -53,4 +63,28 @@ func (s *Service) DeleteUser(ctx context.Context, id string) (deleted bool, err 
 		return false, domainUser.ErrInvalidID
 	}
 	return s.userRepo.DeleteUser(ctx, id)
+}
+
+func (s *Service) Login(ctx context.Context, email, password string) (*domainUser.User, error) {
+	if email == "" {
+		return nil, domainUser.ErrInvalidEmail
+	}
+	if password == "" {
+		return nil, domainUser.ErrInvalidPassword
+	}
+	user, err := s.userRepo.GetUserByEmail(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	if !s.passwordHasher.CheckPassword(password, user.Password) {
+		return nil, domainUser.ErrInvalidCredentials
+	}
+	return user, nil
+}
+
+func (s *Service) Logout(ctx context.Context, userID string) error {
+	if userID == "" {
+		return domainUser.ErrNotFound
+	}
+	return s.userRepo.IncrementTokenVersion(ctx, userID)
 }
