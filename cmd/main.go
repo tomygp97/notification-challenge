@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	appNotification "github.com/tomygp97/notification-challenge/internal/application/notification"
 	appUser "github.com/tomygp97/notification-challenge/internal/application/user"
+	httpNotification "github.com/tomygp97/notification-challenge/internal/http/notification"
 	httpUser "github.com/tomygp97/notification-challenge/internal/http/user"
 	"github.com/tomygp97/notification-challenge/internal/infrastructure/crypto"
 	"github.com/tomygp97/notification-challenge/internal/infrastructure/mysql"
@@ -39,7 +41,11 @@ func main() {
 	userService := appUser.NewService(userRepo, hasher)
 	userHandler := httpUser.NewHandler(userService, jwtManager)
 
-	handlers := &server.HTTPHandler{User: userHandler}
+	notificationRepo := mysql.NewNotificationRepository(db)
+	notificationService := appNotification.NewService(notificationRepo, userRepo)
+	notificationHandler := httpNotification.NewHandler(notificationService)
+
+	handlers := &server.HTTPHandler{User: userHandler, Notification: notificationHandler}
 	authMiddleware := server.AuthMiddleware(jwtManager, userRepo)
 	router := server.NewRouter(handlers, authMiddleware)
 
