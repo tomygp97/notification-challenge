@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 	domainNotification "github.com/tomygp97/notification-challenge/internal/domain/notification"
@@ -73,4 +74,22 @@ func (r *NotificationRepository) DeleteNotification(ctx context.Context, id, use
 		return false, err
 	}
 	return true, nil
+}
+
+func (r *NotificationRepository) MarkSent(ctx context.Context, id string, attemptedAt time.Time) error {
+	q := `UPDATE notifications SET delivery_status = 'sent', delivery_attempted_at = ?, delivered_at = ? WHERE id = ? AND deleted_at IS NULL`
+	_, err := r.db.ExecContext(ctx, q, attemptedAt, attemptedAt, id)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (r *NotificationRepository) MarkFailed(ctx context.Context, id string, attemptedAt time.Time, errMsg string) error {
+	q := `UPDATE notifications SET delivery_status = 'failed', delivery_attempted_at = ?, delivered_at = NULL, delivery_error = ? WHERE id = ? AND deleted_at IS NULL`
+	_, err := r.db.ExecContext(ctx, q, attemptedAt, errMsg, id)
+	if err != nil {
+		return err
+	}
+	return nil
 }

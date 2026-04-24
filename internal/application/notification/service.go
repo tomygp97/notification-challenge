@@ -2,6 +2,7 @@ package notification
 
 import (
 	"context"
+	"time"
 
 	"github.com/tomygp97/notification-challenge/internal/application/user"
 	domainNotification "github.com/tomygp97/notification-challenge/internal/domain/notification"
@@ -10,10 +11,11 @@ import (
 type Service struct {
 	notificationRepo NotificationRepository
 	userRepo         user.UserRepository
+	senders          Sender
 }
 
-func NewService(notificationRepo NotificationRepository, userRepo user.UserRepository) *Service {
-	return &Service{notificationRepo: notificationRepo, userRepo: userRepo}
+func NewService(notificationRepo NotificationRepository, userRepo user.UserRepository, senders Sender) *Service {
+	return &Service{notificationRepo: notificationRepo, userRepo: userRepo, senders: senders}
 }
 
 func (s *Service) GetNotificationsByUserID(ctx context.Context, userID string) ([]domainNotification.Notification, error) {
@@ -43,7 +45,31 @@ func (s *Service) CreateNotification(ctx context.Context, title, content string,
 		return nil, err
 	}
 
-	return notification, s.notificationRepo.CreateNotification(ctx, notification)
+	if err := s.notificationRepo.CreateNotification(ctx, notification); err != nil {
+		return nil, err
+	}
+
+	attemptedAt := time.Now().UTC()
+	err = s.senders.Send(ctx, notification)
+
+	if err == nil {
+		notification.DeliveryStatus = domainNotification.DeliveryStatusDelivered
+		notification.DeliveryAttemptedAt = attemptedAt
+		notification.DeliveredAt = attemptedAt
+		notification.DeliveryError = ""
+		if err := s.notificationRepo.MarkSent(ctx, notification.ID, attemptedAt); err != nil {
+			return nil, err
+		}
+		return notification, nil
+	}
+	notification.DeliveryStatus = domainNotification.DeliveryStatusFailed
+	notification.DeliveryAttemptedAt = attemptedAt
+	notification.DeliveredAt = time.Time{}
+	notification.DeliveryError = err.Error()
+	if err2 := s.notificationRepo.MarkFailed(ctx, notification.ID, attemptedAt, err.Error()); err2 != nil {
+		return nil, err2
+	}
+	return notification, nil
 }
 
 func (s *Service) UpdateNotification(ctx context.Context, id string, title, content string, channel domainNotification.Channel, userID string) (*domainNotification.Notification, error) {

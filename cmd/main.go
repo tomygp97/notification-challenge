@@ -18,6 +18,8 @@ import (
 	httpUser "github.com/tomygp97/notification-challenge/internal/http/user"
 	"github.com/tomygp97/notification-challenge/internal/infrastructure/crypto"
 	"github.com/tomygp97/notification-challenge/internal/infrastructure/mysql"
+	"github.com/tomygp97/notification-challenge/internal/infrastructure/senders"
+	domainNotification "github.com/tomygp97/notification-challenge/internal/domain/notification"
 	"github.com/tomygp97/notification-challenge/internal/server"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -42,7 +44,16 @@ func main() {
 	userHandler := httpUser.NewHandler(userService, jwtManager)
 
 	notificationRepo := mysql.NewNotificationRepository(db)
-	notificationService := appNotification.NewService(notificationRepo, userRepo)
+	emailSender := senders.NewEmailSender(userRepo)
+	smsSender := senders.NewSMSSender()
+	pushSender := senders.NewPushSender()
+	multiSender := senders.NewMultiSender(map[domainNotification.Channel]appNotification.Sender{
+		domainNotification.ChannelEmail: emailSender,
+		domainNotification.ChannelSMS:   smsSender,
+		domainNotification.ChannelPush:  pushSender,
+	})
+
+	notificationService := appNotification.NewService(notificationRepo, userRepo, multiSender)
 	notificationHandler := httpNotification.NewHandler(notificationService)
 
 	handlers := &server.HTTPHandler{User: userHandler, Notification: notificationHandler}

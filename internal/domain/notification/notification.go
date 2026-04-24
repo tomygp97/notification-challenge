@@ -14,15 +14,27 @@ const (
 	ChannelPush  Channel = "push"
 )
 
+type DeliveryStatus string
+
+const (
+	DeliveryStatusPending   DeliveryStatus = "pending"
+	DeliveryStatusDelivered DeliveryStatus = "sent"
+	DeliveryStatusFailed    DeliveryStatus = "failed"
+)
+
 type Notification struct {
-	ID        string
-	Title     string
-	Content   string
-	Channel   Channel
-	UserID    string     `db:"user_id"`
-	CreatedAt time.Time  `db:"created_at"`
-	UpdatedAt time.Time  `db:"updated_at"`
-	DeletedAt *time.Time `db:"deleted_at"`
+	ID                  string
+	Title               string
+	Content             string
+	Channel             Channel
+	UserID              string         `db:"user_id"`
+	DeliveryStatus      DeliveryStatus `db:"delivery_status"`
+	DeliveryAttemptedAt time.Time      `db:"delivery_attempted_at"`
+	DeliveredAt         time.Time      `db:"delivered_at"`
+	DeliveryError       string         `db:"delivery_error"`
+	CreatedAt           time.Time      `db:"created_at"`
+	UpdatedAt           time.Time      `db:"updated_at"`
+	DeletedAt           *time.Time     `db:"deleted_at"`
 }
 
 func NewNotification(title, content string, channel Channel, userID string) (*Notification, error) {
